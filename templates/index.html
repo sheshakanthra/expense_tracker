@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="page-header">
+        <h1><i class="fas fa-chart-line"></i> Dashboard</h1>
+        <p>Overview of your expenses</p>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card stat-primary">
+            <div class="stat-icon">
+                <i class="fas fa-rupee-sign"></i>
+            </div>
+            <div class="stat-content">
+                <h3>Total Expenses</h3>
+                <p class="stat-value">₹{{ "%.2f"|format(total) }}</p>
+            </div>
+        </div>
+
+        <div class="stat-card stat-success">
+            <div class="stat-icon">
+                <i class="fas fa-list"></i>
+            </div>
+            <div class="stat-content">
+                <h3>Total Records</h3>
+                <p class="stat-value">{{ expenses|length }}</p>
+            </div>
+        </div>
+
+        <div class="stat-card stat-info">
+            <div class="stat-icon">
+                <i class="fas fa-tags"></i>
+            </div>
+            <div class="stat-content">
+                <h3>Categories</h3>
+                <p class="stat-value">{{ categories|length }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Expense Form -->
+    <div class="card">
+        <h2><i class="fas fa-plus-circle"></i> Add New Expense</h2>
+        <form id="addExpenseForm" class="expense-form">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="amount"><i class="fas fa-rupee-sign"></i> Amount *</label>
+                    <input type="number" id="amount" name="amount" step="0.01" min="0.01" required placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label for="category"><i class="fas fa-tag"></i> Category *</label>
+                    <input type="text" id="category" name="category" required placeholder="e.g., Groceries" list="categories">
+                    <datalist id="categories">
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">
+                        {% endfor %}
+                    </datalist>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="note"><i class="fas fa-sticky-note"></i> Note</label>
+                    <input type="text" id="note" name="note" placeholder="Optional description">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Add Expense
+            </button>
+        </form>
+    </div>
+
+    <!-- Recent Expenses -->
+    <div class="card">
+        <div class="card-header">
+            <h2><i class="fas fa-clock"></i> Recent Expenses</h2>
+            <a href="{{ url_for('expenses') }}" class="btn btn-link">View All <i class="fas fa-arrow-right"></i></a>
+        </div>
+        {% if expenses %}
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Amount</th>
+                        <th>Category</th>
+                        <th>Note</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for expense in expenses %}
+                    <tr>
+                        <td>{{ expense.id }}</td>
+                        <td class="amount-cell">₹{{ "%.2f"|format(expense.amount) }}</td>
+                        <td><span class="badge badge-category">{{ expense.category }}</span></td>
+                        <td>{{ expense.note or '-' }}</td>
+                        <td>{{ expense.date[:10] }}</td>
+                        <td>
+                            <button class="btn-icon btn-edit" onclick="editExpense({{ expense.id }})" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-icon btn-delete" onclick="deleteExpense({{ expense.id }})" title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-inbox"></i>
+            <p>No expenses yet. Add your first expense above!</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Category Statistics -->
+    {% if stats %}
+    <div class="card">
+        <h2><i class="fas fa-chart-pie"></i> Top Categories</h2>
+        <div class="stats-list">
+            {% for stat in stats %}
+            <div class="stat-item">
+                <div class="stat-item-header">
+                    <span class="stat-category">{{ stat.category }}</span>
+                    <span class="stat-amount">₹{{ "%.2f"|format(stat.total) }}</span>
+                </div>
+                <div class="stat-bar">
+                    <div class="stat-bar-fill" style="width: {{ (stat.total / total * 100) if total > 0 else 0 }}%"></div>
+                </div>
+                <div class="stat-item-footer">
+                    <span>{{ stat.count }} expense{{ 's' if stat.count != 1 else '' }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Edit Expense Modal -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2><i class="fas fa-edit"></i> Edit Expense</h2>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <form id="editExpenseForm" class="expense-form">
+            <input type="hidden" id="editExpenseId">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="editAmount"><i class="fas fa-rupee-sign"></i> Amount *</label>
+                    <input type="number" id="editAmount" step="0.01" min="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="editCategory"><i class="fas fa-tag"></i> Category *</label>
+                    <input type="text" id="editCategory" required>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="editNote"><i class="fas fa-sticky-note"></i> Note</label>
+                    <input type="text" id="editNote">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Expense</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Add expense form handler
+    document.getElementById('addExpenseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = {
+            amount: parseFloat(document.getElementById('amount').value),
+            category: document.getElementById('category').value.trim(),
+            note: document.getElementById('note').value.trim()
+        };
+
+        try {
+            const response = await fetch('/api/expenses', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                showNotification('Expense added successfully!', 'success');
+                document.getElementById('addExpenseForm').reset();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showNotification(data.error || 'Failed to add expense', 'error');
+            }
+        } catch (error) {
+            showNotification('Error: ' + error.message, 'error');
+        }
+    });
+
+    // Edit expense
+    async function editExpense(id) {
+        try {
+            const response = await fetch(`/api/expenses/${id}`);
+            const data = await response.json();
+            if (data.success && data.expense) {
+                const expense = data.expense;
+                document.getElementById('editExpenseId').value = expense.id;
+                document.getElementById('editAmount').value = expense.amount;
+                document.getElementById('editCategory').value = expense.category;
+                document.getElementById('editNote').value = expense.note || '';
+                document.getElementById('editModal').style.display = 'block';
+            } else {
+                // Fallback to local data
+                const expenses = {{ expenses|tojson }};
+                const expense = expenses.find(e => e.id === id);
+                if (expense) {
+                    document.getElementById('editExpenseId').value = expense.id;
+                    document.getElementById('editAmount').value = expense.amount;
+                    document.getElementById('editCategory').value = expense.category;
+                    document.getElementById('editNote').value = expense.note || '';
+                    document.getElementById('editModal').style.display = 'block';
+                } else {
+                    showNotification('Expense not found', 'error');
+                }
+            }
+        } catch (error) {
+            // Fallback to local data
+            const expenses = {{ expenses|tojson }};
+            const expense = expenses.find(e => e.id === id);
+            if (expense) {
+                document.getElementById('editExpenseId').value = expense.id;
+                document.getElementById('editAmount').value = expense.amount;
+                document.getElementById('editCategory').value = expense.category;
+                document.getElementById('editNote').value = expense.note || '';
+                document.getElementById('editModal').style.display = 'block';
+            } else {
+                showNotification('Error loading expense: ' + error.message, 'error');
+            }
+        }
+    }
+
+    // Edit form handler
+    document.getElementById('editExpenseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = parseInt(document.getElementById('editExpenseId').value);
+        const formData = {
+            amount: parseFloat(document.getElementById('editAmount').value),
+            category: document.getElementById('editCategory').value.trim(),
+            note: document.getElementById('editNote').value.trim()
+        };
+
+        try {
+            const response = await fetch(`/api/expenses/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                showNotification('Expense updated successfully!', 'success');
+                closeModal();
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showNotification(data.error || 'Failed to update expense', 'error');
+            }
+        } catch (error) {
+            showNotification('Error: ' + error.message, 'error');
+        }
+    });
+
+    function closeModal() {
+        document.getElementById('editModal').style.display = 'none';
+    }
+
+    // Close modal on outside click
+    window.onclick = function(event) {
+        const modal = document.getElementById('editModal');
+        if (event.target === modal) {
+            closeModal();
+        }
+    }
+</script>
+{% endblock %}
+

@@ -1,0 +1,9 @@
+# Expense Tracker - Python Dependencies
+# Python 3.7+ required
+
+# Web Application Dependencies
+Flask>=3.0.0
+
+# Optional: For enhanced features (not required for basic functionality)
+# tabulate>=0.9.0  # For better table formatting (optional)
+
